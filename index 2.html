@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Employee Attendance & Reels Tracker</title>
+  <style>
+    :root { --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --bg:#f8fafc; --card:#ffffff; --brand:#4f46e5; --danger:#e11d48; --warn:#f59e0b; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    h1{font-size:24px;margin:0 0 6px} p{color:var(--muted);margin:0}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .btn{border:1px solid var(--line);background:#fff;padding:10px 14px;border-radius:12px;cursor:pointer}
+    .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+    .btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+    .btn.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0 / 6%);padding:16px}
+    label{font-size:12px;color:var(--muted)} input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:10px;border-top:1px solid var(--line);text-align:left}
+    thead th{background:#f1f5f9}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .stat{background:#fff;border:1px solid var(--line);border-radius:16px;text-align:center;padding:12px}
+    .stat .k{font-weight:700;font-size:18px}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;color:var(--muted)}
+    .nowrap{white-space:nowrap}
+    .hidden{display:none}
+    @media (max-width:720px){.stats{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="row" style="align-items:end;justify-content:space-between;margin-bottom:16px">
+      <div>
+        <h1>Employee Attendance & Reels Tracker</h1>
+        <p>Log check‑in/out times and reels edited. Data stays in your browser. Export/Import CSV anytime.</p>
+      </div>
+      <div class="row">
+        <button id="btnExport" class="btn">Export CSV</button>
+        <label class="btn" for="fileImport" style="cursor:pointer">Import CSV</label>
+        <input id="fileImport" type="file" accept=".csv" class="hidden" />
+      </div>
+    </header>
+
+    <!-- Entry Form -->
+    <section class="card" style="margin-bottom:14px">
+      <form id="entryForm" class="row">
+        <div style="flex:1 1 140px">
+          <label for="fDate">Date</label>
+          <input type="date" id="fDate" />
+        </div>
+        <div style="flex:2 1 200px">
+          <label for="fName">Employee Name</label>
+          <input type="text" id="fName" placeholder="e.g., Priya Sharma" list="nameList" />
+          <datalist id="nameList"></datalist>
+        </div>
+        <div style="flex:1 1 180px">
+          <label for="fIn">Check‑in</label>
+          <div class="row">
+            <input type="time" id="fIn" />
+            <button class="btn" type="button" id="btnInNow" title="Set to current time">Now</button>
+          </div>
+        </div>
+        <div style="flex:1 1 180px">
+          <label for="fOut">Check‑out</label>
+          <div class="row">
+            <input type="time" id="fOut" />
+            <button class="btn" type="button" id="btnOutNow" title="Set to current time">Now</button>
+          </div>
+        </div>
+        <div style="flex:1 1 120px">
+          <label for="fReels">Reels Edited</label>
+          <input type="number" min="0" id="fReels" />
+        </div>
+        <div style="flex:2 1 260px">
+          <label for="fNotes">Notes (optional)</label>
+          <input type="text" id="fNotes" placeholder="e.g., Aamaghati edits" />
+        </div>
+        <div class="row" style="flex:1 1 220px;align-items:flex-end">
+          <button class="btn primary" id="btnSubmit" type="submit">Add Entry</button>
+          <button class="btn" id="btnClear" type="button">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Filters + Stats -->
+    <section class="row" style="align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div class="row">
+        <span class="pill">Filter</span>
+        <input type="date" id="filterFrom" />
+        <span style="padding-top:10px">→</span>
+        <input type="date" id="filterTo" />
+        <select id="filterEmployee">
+          <option value="">All employees</option>
+        </select>
+        <button class="btn" id="btnClearFilters" type="button">Reset</button>
+      </div>
+      <div class="stats" style="min-width:320px">
+        <div class="stat"><div class="t">Entries</div><div id="statEntries" class="k">0</div></div>
+        <div class="stat"><div class="t">Total Hours</div><div id="statHours" class="k">0</div></div>
+        <div class="stat"><div class="t">Total Reels</div><div id="statReels" class="k">0</div></div>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section class="card">
+      <div style="overflow:auto">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th>Date</th><th>Name</th><th>In</th><th>Out</th><th>Hours</th><th>Reels</th><th>Notes</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Analytics per employee -->
+    <section class="card" style="margin-top:14px">
+      <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px">
+        <h3 style="margin:0">Employee Summary (within filters)</h3>
+        <small class="pill">Totals & averages per person</small>
+      </div>
+      <div style="overflow:auto">
+        <table id="tblSummary">
+          <thead>
+            <tr><th>Employee</th><th class="nowrap">Days Present</th><th>Total Hours</th><th>Total Reels</th><th>Avg Reels/Day</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p style="margin-top:10px;color:var(--muted);font-size:12px">Tip: Use Export to back up or share. Import merges by ID.</p>
+  </div>
+
+  <script>
+    // ===== Helpers =====
+    const LS_KEY = 'attendance_reels_entries_v3_singlefile';
+    const fmt2 = (n) => String(n).padStart(2, '0');
+    const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${fmt2(d.getMonth()+1)}-${fmt2(d.getDate())}`; };
+    const uuid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+    const parseTime = (t) => { if(!t) return null; const parts=t.split(':'); if(parts.length<2) return null; const h=Number(parts[0]); const m=Number(parts[1]); if(Number.isNaN(h)||Number.isNaN(m)) return null; return h*60+m; };
+    const hoursBetween = (inT, outT) => { const a=parseTime(inT), b=parseTime(outT); if(a==null||b==null) return 0; let end=b, start=a; if(end<start) end += 24*60; return Math.max(0,(end-start)/60); };
+    const currentHHMM = () => { const d=new Date(); return `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`; };
+    const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+    // ===== State =====
+    let entries = load(); // array of {id,date,name,inTime,outTime,reels,notes}
+    let editingId = null; // if set, form is in edit mode
+
+    // ===== DOM =====
+    const fDate = document.getElementById('fDate');
+    const fName = document.getElementById('fName');
+    const fIn = document.getElementById('fIn');
+    const fOut = document.getElementById('fOut');
+    const fReels = document.getElementById('fReels');
+    const fNotes = document.getElementById('fNotes');
+    const nameList = document.getElementById('nameList');
+
+    const filterFrom = document.getElementById('filterFrom');
+    const filterTo = document.getElementById('filterTo');
+    const filterEmployee = document.getElementById('filterEmployee');
+
+    const tblBody = document.querySelector('#tbl tbody');
+    const sumBody = document.querySelector('#tblSummary tbody');
+
+    const statEntries = document.getElementById('statEntries');
+    const statHours = document.getElementById('statHours');
+    const statReels = document.getElementById('statReels');
+
+    // Init defaults
+    fDate.value = todayISO();
+    fReels.value = 0;
+    // default filters: current month
+    (function setDefaultFilters(){
+      const d = new Date();
+      filterFrom.value = `${d.getFullYear()}-${fmt2(d.getMonth()+1)}-01`;
+      filterTo.value = todayISO();
+    })();
+
+    populateNameControls();
+    render();
+
+    // ===== Events =====
+    document.getElementById('entryForm').addEventListener('submit', onSubmit);
+    document.getElementById('btnClear').addEventListener('click', clearForm);
+    document.getElementById('btnExport').addEventListener('click', exportCSV);
+    document.getElementById('fileImport').addEventListener('change', onImportFile);
+    document.getElementById('btnClearFilters').addEventListener('click', ()=>{ filterFrom.value=''; filterTo.value=''; filterEmployee.value=''; render(); });
+    filterFrom.addEventListener('change', render); filterTo.addEventListener('change', render); filterEmployee.addEventListener('change', render);
+    document.getElementById('btnInNow').addEventListener('click', ()=>{ fIn.value = currentHHMM(); });
+    document.getElementById('btnOutNow').addEventListener('click', ()=>{ fOut.value = currentHHMM(); });
+
+    // ===== Functions =====
+    function load(){ try{ const raw=localStorage.getItem(LS_KEY); const arr=raw?JSON.parse(raw):[]; return Array.isArray(arr)?arr:[]; }catch(e){ console.warn('Failed to load, resetting', e); return []; } }
+    function save(){ localStorage.setItem(LS_KEY, JSON.stringify(entries)); }
+
+    function onSubmit(e){ e.preventDefault();
+      if(!fName.value.trim()){ alert('Please enter employee name'); return; }
+      if(!fDate.value){ alert('Please select date'); return; }
+      if(!fIn.value){ alert('Please select check-in time'); return; }
+      if(!fOut.value){ alert('Please select check-out time'); return; }
+
+      const payload = { id: editingId || uuid(), date: fDate.value, name: fName.value.trim(), inTime: fIn.value, outTime: fOut.value, reels: Number(fReels.value||0), notes: fNotes.value.trim() };
+      if(hoursBetween(payload.inTime, payload.outTime) <= 0){ if(!confirm('Out time is not after in time (overnight shift?). Continue?')) return; }
+
+      const idx = entries.findIndex(x=>x.id===editingId);
+      if(idx>=0){ entries[idx] = payload; } else { entries.push(payload); }
+      save();
+      clearForm();
+      populateNameControls();
+      render();
+    }
+
+    function clearForm(){ editingId=null; document.getElementById('btnSubmit').textContent='Add Entry'; fDate.value=todayISO(); fName.value=''; fIn.value=''; fOut.value=''; fReels.value=0; fNotes.value=''; }
+
+    function editRow(id){ const e = entries.find(x=>x.id===id); if(!e) return; editingId=id; fDate.value=e.date; fName.value=e.name; fIn.value=e.inTime; fOut.value=e.outTime; fReels.value=String(e.reels||0); fNotes.value=e.notes||''; document.getElementById('btnSubmit').textContent='Update Entry'; window.scrollTo({top:0,behavior:'smooth'}); }
+
+    function deleteRow(id){ if(!confirm('Delete this entry?')) return; entries = entries.filter(x=>x.id!==id); save(); populateNameControls(); render(); }
+
+    function exportCSV(){ const header=['id','date','name','inTime','outTime','reels','notes'].join(','); const rows=entries.map(e=>[e.id,e.date,e.name,e.inTime,e.outTime,e.reels,(e.notes||'').replace(/,/g,' ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')); const csv=[header,...rows].join('\\n'); const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download=`attendance_reels_${todayISO()}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+
+    function onImportFile(e){ const f=e.target.files && e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const list=parseCSV(String(r.result||'')); mergeEntries(list); alert('Import successful'); render(); }catch(err){ alert('Import failed: '+(err && err.message ? err.message : err)); } }; r.readAsText(f); e.target.value=''; }
+
+    function parseCSV(text){ const lines=text.trim().split(/\\r?\\n/); const header=lines.shift(); if(!header || !/^\\s*id\\s*,\\s*date\\s*,\\s*name\\s*,\\s*inTime\\s*,\\s*outTime\\s*,\\s*reels\\s*,\\s*notes\\s*$/i.test(header)){ throw new Error('Invalid CSV header. Expected: id,date,name,inTime,outTime,reels,notes'); } return lines.map(line=>{ const parts = line.split(','); const first = parts.slice(0,6).map(s=>s.replace(/^\"|\"$/g,'').trim()); const [id,date,name,inTime,outTime,reels] = first; const notes = parts.slice(6).join(',').replace(/^\"|\"$/g,'').trim(); return { id: id || uuid(), date, name, inTime, outTime, reels: Number(reels||0), notes }; }); }
+
+    function mergeEntries(list){ const map=new Map(entries.map(e=>[e.id,e])); list.forEach(ne=>{ map.set(ne.id,{...map.get(ne.id),...ne}); }); entries=Array.from(map.values()); save(); populateNameControls(); }
+
+    function populateNameControls(){ const names=[...new Set(entries.map(e=>e.name).filter(Boolean))].sort(); nameList.innerHTML = names.map(n=>`<option value="${escapeHtml(n)}"></option>`).join(''); filterEmployee.innerHTML = '<option value="">All employees</option>'+names.map(n=>`<option>${escapeHtml(n)}</option>`).join(''); }
+
+    function withinFilters(e){ const from=filterFrom.value; const to=filterTo.value; const emp=filterEmployee.value; if(from && e.date < from) return false; if(to && e.date > to) return false; if(emp && e.name !== emp) return false; return true; }
+
+    function render(){ const rows = entries.slice().sort((a,b)=> (a.date===b.date? a.inTime.localeCompare(b.inTime): a.date.localeCompare(b.date))).filter(withinFilters); tblBody.innerHTML = rows.map(e=>{ const h = hoursBetween(e.inTime, e.outTime).toFixed(2); const safeNotes = escapeHtml(e.notes||''); const shortNotes = safeNotes.length>80 ? safeNotes.slice(0,80)+'…' : safeNotes; return `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.inTime)}</td><td>${escapeHtml(e.outTime)}</td><td>${h}</td><td>${Number(e.reels)||0}</td><td title="${safeNotes}">${shortNotes}</td><td class="nowrap"><button class="btn warn" onclick="editRow('${e.id}')">Edit</button> <button class="btn danger" onclick="deleteRow('${e.id}')">Delete</button></td></tr>`; }).join('');
+
+      // Stats
+      const totalHours = rows.reduce((s,e)=>s+hoursBetween(e.inTime,e.outTime),0);
+      const totalReels = rows.reduce((s,e)=>s+(Number(e.reels)||0),0);
+      statEntries.textContent = String(rows.length);
+      statHours.textContent = totalHours.toFixed(2);
+      statReels.textContent = String(totalReels);
+
+      // Summary by employee
+      const by = new Map();
+      rows.forEach(e=>{
+        const k=e.name||'Unknown';
+        if(!by.has(k)) by.set(k,{days:new Set(), hours:0, reels:0});
+        const o=by.get(k); o.days.add(e.date); o.hours += hoursBetween(e.inTime, e.outTime); o.reels += Number(e.reels)||0;
+      });
+      const sumRows = Array.from(by.entries()).sort((a,b)=> a[0].localeCompare(b[0])).map(([name,v])=>{
+        const avg = v.days.size? (v.reels / v.days.size).toFixed(2) : '0.00';
+        return `<tr><td>${escapeHtml(name)}</td><td>${v.days.size}</td><td>${v.hours.toFixed(2)}</td><td>${v.reels}</td><td>${avg}</td></tr>`;
+      }).join('');
+      sumBody.innerHTML = sumRows || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:12px">No data for the selected filters</td></tr>`;
+    }
+
+    // expose for inline handlers
+    window.editRow = editRow; window.deleteRow = deleteRow;
+  </script>
+</body>
+</html>
